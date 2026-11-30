@@ -3,460 +3,423 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LogSentinel</title>
-<meta name="description" content="Real-time log anomaly detection: the product (three portals, live Kafka pipeline) and the M.Sc. thesis research behind it.">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+PHJlY3Qgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0IiByeD0iMTQiIGZpbGw9IiMwYTBlMTQiLz48cGF0aCBkPSJNMTggMTQgTDQ4IDMyIEwxOCA1MCBaIiBmaWxsPSIjZThhMzNkIi8+PC9zdmc+Cg==">
+<title>LogSentinel: real-time log anomaly detection</title>
+<meta name="description" content="Unsupervised anomaly detection over Kafka log streams, trained on normal traffic only. Python engine, FastAPI, React operator UI.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e0e0f">
+<meta property="og:title" content="LogSentinel">
+<meta property="og:description" content="Real-time log anomaly detection, trained on normal traffic only.">
+<meta property="og:image" content="https://aweebtaku.github.io/LogSentinel/img/logsentinel-1.jpg">
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/geist-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="img/logsentinel-1.jpg" as="image">
+<script>document.documentElement.classList.add("js")</script>
 <style>
-/* layout: sticky two-tab nav (Product / Research) over a single scrolling page; hero is a looping log-stream animation that resolves into an alert, echoing the app's own ingest-to-alert pipeline */
+@font-face{font-family:"Geist";font-weight:400;font-display:swap;src:url(fonts/geist-400.woff2) format("woff2")}
+@font-face{font-family:"Geist";font-weight:600;font-display:swap;src:url(fonts/geist-600.woff2) format("woff2")}
+@font-face{font-family:"Geist";font-weight:700;font-display:swap;src:url(fonts/geist-700.woff2) format("woff2")}
+@font-face{font-family:"Geist Mono";font-weight:400;font-display:swap;src:url(fonts/geist-mono-400.woff2) format("woff2")}
+@font-face{font-family:"Geist Mono";font-weight:500;font-display:swap;src:url(fonts/geist-mono-500.woff2) format("woff2")}
+
+/* One theme (dark), one accent (amber), one radius (6px). */
 :root{
-  --bg:#0a0e14; --surface:#10151d; --surface-2:#161d27;
-  --fg:#dde4ea; --muted:#8893a1; --line:#232c38;
-  --accent:#e8a33d; --accent-dim:#5a4526;
-  --teal:#49b4a6; --teal-dim:#1f3f3b;
-  --critical:#dd5d53;
-  --mono:'IBM Plex Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-  --sans:'IBM Plex Sans',system-ui,-apple-system,sans-serif;
   color-scheme:dark;
+  --bg:#0e0e0f;
+  --bg-2:#141415;
+  --bg-3:#1b1b1d;
+  --line:#2b2b2e;
+  --text:#ecebe8;
+  --muted:#9d9c98;
+  --accent:#e8a33d;
+  --accent-ink:#1a1204;
+  --r:6px;
+  --sans:"Geist",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --wrap:1240px;
 }
-@media (prefers-color-scheme: light){
-  :root:not([data-theme="dark"]){
-    --bg:#f6f4ef; --surface:#ffffff; --surface-2:#eeebe3;
-    --fg:#1b2027; --muted:#5b6472; --line:#ddd7c9;
-    --accent:#b9700f; --accent-dim:#f1dcb3;
-    --teal:#1f7a6c; --teal-dim:#d9efe9;
-    --critical:#b5362c;
-    color-scheme:light;
-  }
-}
-:root[data-theme="light"]{
-  --bg:#f6f4ef; --surface:#ffffff; --surface-2:#eeebe3;
-  --fg:#1b2027; --muted:#5b6472; --line:#ddd7c9;
-  --accent:#b9700f; --accent-dim:#f1dcb3;
-  --teal:#1f7a6c; --teal-dim:#d9efe9;
-  --critical:#b5362c;
-  color-scheme:light;
-}
-*{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font-family:var(--sans);margin:0;line-height:1.55;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));}
-.wrap{max-width:1040px;margin:0 auto;}
-h1,h2,h3{font-family:var(--mono);font-weight:600;text-wrap:balance;letter-spacing:-0.01em;margin:0;}
-p{max-width:65ch;color:var(--fg);}
-.muted{color:var(--muted);}
-code,.tnum{font-family:var(--mono);font-variant-numeric:tabular-nums;}
-a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--accent-dim);}
-a:hover{border-bottom-color:var(--accent);}
-::selection{background:var(--accent-dim);}
+*{box-sizing:border-box;margin:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{background:var(--bg);color:var(--text);font:400 17px/1.6 var(--sans);-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:var(--r)}
+.wrap{width:100%;max-width:var(--wrap);margin-inline:auto;padding-inline:24px}
+h1,h2,h3{font-weight:700;letter-spacing:-.035em;line-height:1.05;text-wrap:balance}
+h2{font-size:clamp(2rem,4vw,3.25rem)}
+p{text-wrap:pretty}
+.lead{color:var(--muted);max-width:56ch;margin-top:20px}
 
-nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb, var(--bg) 88%, transparent);
-  backdrop-filter:blur(8px);border-bottom:1px solid var(--line);}
-body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:21;background:var(--bg);}
-.navrow{max-width:1040px;margin:0 auto;display:flex;align-items:center;gap:24px;padding:14px max(16px,env(safe-area-inset-left,0px)) 14px max(16px,env(safe-area-inset-right,0px));}
-.brand{font-family:var(--mono);font-weight:700;font-size:15px;letter-spacing:0.02em;}
-.brand .dot{color:var(--accent);}
-.navlinks{display:flex;gap:18px;margin-left:auto;font-family:var(--mono);font-size:13px;}
-.navlinks a{color:var(--muted);border-bottom:none;}
-.navlinks a:hover{color:var(--fg);}
+/* buttons */
+.btn{display:inline-flex;align-items:center;gap:10px;white-space:nowrap;height:48px;padding:0 22px;border-radius:var(--r);font:600 15px/1 var(--sans);text-decoration:none;border:1px solid transparent;transition:transform .25s var(--ease),background .2s,border-color .2s}
+.btn:active{transform:translateY(1px) scale(.98)}
+.btn-primary{background:var(--accent);color:var(--accent-ink)}
+.btn-primary:hover{background:#f1b25a;transform:translateY(-2px)}
+.btn-ghost{border-color:#3d3d41;color:var(--text)}
+.btn-ghost:hover{border-color:var(--accent);transform:translateY(-2px)}
+.btn svg{width:16px;height:16px;transition:transform .25s var(--ease)}
+.btn:hover svg{transform:translateX(3px)}
 
-section{padding-block:72px;}
-section + section{border-top:1px solid var(--line);}
-.eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:var(--accent);margin:0 0 14px;}
-.eyebrow.teal{color:var(--teal);}
+/* nav */
+.nav{position:sticky;top:0;z-index:20;height:64px;background:rgba(14,14,15,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+.nav .wrap{height:100%;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.brand{font:700 18px/1 var(--sans);letter-spacing:-.03em;text-decoration:none;white-space:nowrap}
+.brand b{color:var(--accent);font-weight:700}
+.nav ul{display:flex;gap:30px;list-style:none;padding:0}
+.nav ul a{font-size:15px;color:var(--muted);text-decoration:none;transition:color .2s}
+.nav ul a:hover{color:var(--text)}
+.nav .btn{height:38px;padding:0 16px;font-size:14px}
 
 /* hero */
-.hero{padding-top:56px;}
-.herogrid{display:grid;grid-template-columns:1.1fr 1fr;gap:48px;align-items:center;}
-@media (max-width:760px){.herogrid{grid-template-columns:1fr;}}
-.hero h1{font-size:clamp(28px,4.2vw,44px);line-height:1.15;}
-.hero .sub{font-size:16px;color:var(--muted);margin-top:16px;}
-.heroactions{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap;}
-.btn{font-family:var(--mono);font-size:13px;padding:10px 18px;border-radius:3px;border:1px solid var(--line);}
-.btn.primary{background:var(--accent);color:#1a1205;border-color:var(--accent);border-bottom:none;font-weight:600;}
-.btn.primary:hover{background:color-mix(in srgb, var(--accent) 88%, white);}
-.btn.ghost{color:var(--fg);border-bottom:1px solid var(--line);}
-.btn.ghost:hover{border-color:var(--muted);}
+.hero{padding:72px 0 64px;overflow:clip}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:48px;align-items:center}
+.hero h1{font-size:clamp(2.3rem,3.7vw,3.5rem);line-height:1.04}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero .lead{font-size:18px;margin-top:24px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
+.shot{position:relative;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--bg-2);box-shadow:0 30px 70px -28px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.05) inset}
+.hero .shot{margin-right:-96px}
+.hero .shot img{width:100%}
 
-.term{background:var(--surface);border:1px solid var(--line);border-radius:6px;overflow:hidden;box-shadow:0 20px 50px -20px rgba(0,0,0,.5);}
-.termbar{display:flex;gap:6px;padding:9px 12px;border-bottom:1px solid var(--line);}
-.termbar span{width:9px;height:9px;border-radius:50%;background:var(--line);}
-.termbody{font-family:var(--mono);font-size:12.5px;padding:16px;min-height:180px;color:var(--muted);}
-.termbody .ok{color:var(--muted);}
-.termbody .alert{color:var(--critical);font-weight:600;}
-.termbody .caret{display:inline-block;width:7px;height:14px;background:var(--accent);vertical-align:-2px;animation:blink 1s steps(1) infinite;}
-@keyframes blink{50%{opacity:0;}}
-.tline{opacity:0;animation:fadein .4s ease forwards;}
-.tline:nth-child(1){animation-delay:.1s}
-.tline:nth-child(2){animation-delay:.6s}
-.tline:nth-child(3){animation-delay:1.1s}
-.tline:nth-child(4){animation-delay:1.6s}
-.tline:nth-child(5){animation-delay:2.2s}
-@keyframes fadein{to{opacity:1;}}
-@media (prefers-reduced-motion:reduce){.tline{animation:none;opacity:1;}.caret{animation:none;}}
+/* stack logos */
+.stack{border-block:1px solid var(--line);padding:30px 0}
+.stack ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:20px 56px;align-items:center;justify-content:space-between}
+.stack img{height:28px;width:auto;opacity:.8;transition:opacity .2s}
+.stack img:hover{opacity:1}
 
-/* pipeline: one stage visible at a time, cycling, so the diagram never has to be wider than a single chip */
-.pipeline{max-width:360px;margin:28px auto 0;}
-.panim-track{position:relative;height:50px;}
-.pstage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--surface);border:1px solid var(--line);border-radius:6px;font-family:var(--mono);font-size:13px;color:var(--fg);opacity:0;transform:translateY(8px);transition:opacity .35s ease,transform .35s ease;}
-.pstage.active{opacity:1;transform:translateY(0);}
-.pstage.alert{border-color:var(--critical);color:var(--critical);}
-.pdots{display:flex;gap:6px;justify-content:center;margin-top:16px;}
-.pdot{width:6px;height:6px;border-radius:50%;background:var(--line);transition:background .3s,transform .3s;}
-.pdot.active{background:var(--accent);transform:scale(1.4);}
-@media (prefers-reduced-motion:reduce){
-  .pipeline{max-width:100%;}
-  .panim-track{display:none;}
-  .pdots{display:none;}
-  .pipeline-static{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;}
-  .pipeline-static .pstage{position:static;opacity:1;transform:none;padding:8px 12px;white-space:nowrap;}
+section{padding:128px 0}
+
+/* results */
+.results .head{max-width:760px}
+.res{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:72px;margin-top:72px;align-items:start}
+.big{white-space:nowrap;font:700 clamp(3.2rem,5.6vw,5.6rem)/.95 var(--sans);letter-spacing:-.06em;color:var(--accent);font-variant-numeric:tabular-nums}
+.big small{display:block;white-space:normal;font:500 15px/1.5 var(--mono);letter-spacing:0;color:var(--muted);margin-top:20px;max-width:34ch}
+.bars{display:grid;gap:34px}
+.bar b{display:flex;justify-content:space-between;gap:16px;font:500 14px/1 var(--mono);color:var(--muted);margin-bottom:12px;font-weight:500}
+.bar b span:last-child{color:var(--text)}
+.bar i{display:block;height:44px;border-radius:var(--r);background:var(--accent);transform-origin:left;transform:scaleX(1)}
+.bar.spark i{background:#5a5a5e}
+.js .bar i{transform:scaleX(0);transition:transform 1.3s var(--ease)}
+.js .in .bar i,.js .bar.in i{transform:scaleX(1)}
+.js .bar.spark i{transition-delay:.25s}
+.note{margin-top:44px;padding-top:24px;border-top:1px solid var(--line);color:var(--muted);font-size:15px;max-width:64ch}
+.note strong{color:var(--text);font-weight:600}
+
+/* pipeline */
+.pipe{background:var(--bg-2);border-block:1px solid var(--line)}
+.flow{position:relative;margin-top:72px}
+.rail{position:absolute;left:0;right:0;top:0;height:1px;background:var(--line);overflow:hidden}
+.rail::after{content:"";position:absolute;top:0;height:1px;width:22%;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:packet 4.8s linear infinite}
+@keyframes packet{from{left:-22%}to{left:100%}}
+.stages{list-style:none;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:28px}
+.stages li{padding-top:28px;position:relative}
+.stages li::before{content:"";position:absolute;top:-4px;left:0;width:9px;height:9px;background:var(--accent);border-radius:2px}
+.stages h3{font-size:19px;letter-spacing:-.02em;line-height:1.2}
+.stages p{font-size:14.5px;color:var(--muted);margin-top:10px;line-height:1.55}
+.stages code,.tag{font:500 13px var(--mono);color:var(--accent)}
+.det{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;margin-top:96px}
+.det p{color:var(--muted);margin-top:16px;max-width:52ch}
+.det h3{font-size:clamp(1.5rem,2.4vw,2rem)}
+
+/* app tabs */
+.tabs{display:flex;gap:6px;margin-top:48px;flex-wrap:wrap}
+.tabs button{font:600 15px/1 var(--sans);color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:var(--r);padding:13px 20px;cursor:pointer;transition:color .2s,border-color .2s,background .2s}
+.tabs button:hover{color:var(--text);border-color:#46464b}
+.tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3.2fr);gap:40px;margin-top:28px;align-items:start}
+.stage p{color:var(--muted);font-size:16px;position:sticky;top:96px}
+.panes .shot{display:none}
+.panes .shot.on{display:block;animation:swap .5s var(--ease)}
+@keyframes swap{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+/* limits */
+.lim{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:72px;align-items:start}
+.lim dl{display:grid;gap:36px}
+.lim dt{font-weight:600;font-size:19px;letter-spacing:-.02em}
+.lim dd{color:var(--muted);margin-top:6px;max-width:60ch}
+
+/* run */
+.run{background:var(--bg-2);border-top:1px solid var(--line)}
+.run .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:72px;align-items:start}
+.term{position:relative;background:#08080a;border:1px solid var(--line);border-radius:var(--r);padding:26px 26px 22px}
+.term pre{font:400 14px/1.9 var(--mono);color:#d8d7d3;overflow-x:auto;white-space:pre}
+.term .c{color:#97968f}
+.term .p{color:var(--accent);user-select:none}
+.copy{position:absolute;top:14px;right:14px;height:34px;padding:0 14px;font:500 13px var(--mono);color:var(--text);background:var(--bg-3);border:1px solid #3d3d41;border-radius:var(--r);cursor:pointer;transition:border-color .2s}
+.copy:hover{border-color:var(--accent)}
+.steps{margin-top:32px;display:grid;gap:14px;color:var(--muted);list-style:none;padding:0;counter-reset:s}
+.steps li{padding-left:44px;position:relative;min-height:30px}
+.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:0;font:500 13px/28px var(--mono);color:var(--accent);width:30px;height:30px;line-height:28px;text-align:center;border:1px solid #4a3a1c;border-radius:var(--r)}
+.steps b{color:var(--text);font-weight:600}
+.run .links{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
+
+footer{border-top:1px solid var(--line);padding:36px 0;color:var(--muted);font-size:14.5px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:16px 32px;justify-content:space-between;align-items:center}
+footer nav{display:flex;gap:28px;flex-wrap:wrap}
+footer a{text-decoration:none}
+footer a:hover{color:var(--text)}
+
+/* motion: entry + scroll reveal, all gated */
+@media (prefers-reduced-motion:no-preference){
+  .hero .wrap>div:first-child>*{opacity:0;transform:translateY(22px);animation:up .9s var(--ease) forwards}
+  .hero .wrap>div:first-child>*:nth-child(2){animation-delay:.08s}
+  .hero .wrap>div:first-child>*:nth-child(3){animation-delay:.16s}
+  .hero .shot{opacity:0;transform:translateX(48px);animation:slide 1.1s .15s var(--ease) forwards}
+  @keyframes up{to{opacity:1;transform:none}}
+  @keyframes slide{to{opacity:1;transform:none}}
+  .js .rv{opacity:0;transform:translateY(26px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+  .js .rv.in{opacity:1;transform:none}
+  .js .stages li.rv:nth-child(2){transition-delay:.07s}
+  .js .stages li.rv:nth-child(3){transition-delay:.14s}
+  .js .stages li.rv:nth-child(4){transition-delay:.21s}
+  .js .stages li.rv:nth-child(5){transition-delay:.28s}
+  .js .stages li.rv:nth-child(6){transition-delay:.35s}
 }
-.pipeline-static{display:none;}
-@media (prefers-reduced-motion:reduce){.pipeline-static{display:flex;}}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .rail::after{animation:none;display:none}
+  .js .bar i{transition:none}
+  .panes .shot.on{animation:none}
+}
 
-.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:28px;}
-@media (max-width:760px){.grid3{grid-template-columns:1fr;}}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:22px;}
-.card h3{font-size:15px;margin-bottom:10px;}
-.cardicon{width:40px;height:40px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-size:19px;margin-bottom:14px;}
-.cardicon.op{background:var(--teal-dim);color:var(--teal);}
-.cardicon.ad{background:var(--accent-dim);color:var(--accent);}
-.cardicon.pg{background:var(--surface-2);color:var(--muted);border:1px solid var(--line);}
-.card .tag{display:inline-block;font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:3px;margin-bottom:12px;}
-.tag.op{background:var(--teal-dim);color:var(--teal);}
-.tag.ad{background:var(--accent-dim);color:var(--accent);}
-.tag.pg{background:var(--surface-2);color:var(--muted);border:1px solid var(--line);}
-.card p{font-size:13.5px;color:var(--muted);margin:0;}
-.card code{font-size:12px;background:var(--surface-2);padding:1px 5px;border-radius:3px;color:var(--fg);}
-
-/* metrics */
-.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:28px;}
-@media (max-width:760px){.metrics{grid-template-columns:repeat(2,1fr);}}
-.mtile{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px;}
-.mtile .v{font-family:var(--mono);font-size:26px;font-weight:700;color:var(--accent);}
-.mtile .l{font-size:12px;color:var(--muted);margin-top:4px;}
-
-/* throughput chart: the actual 50k vs 3k gap, drawn to scale rather than stated */
-.chart{display:flex;justify-content:center;align-items:flex-end;gap:56px;height:190px;margin-top:28px;padding:0 12px;border-bottom:1px solid var(--line);}
-.cbar{display:flex;flex-direction:column;align-items:center;gap:8px;width:92px;}
-.cbarval{font-family:var(--mono);font-size:14px;font-weight:700;color:var(--fg);}
-.cbartrack{width:100%;height:150px;display:flex;align-items:flex-end;}
-.cbarfill{width:100%;height:0;border-radius:4px 4px 0 0;transition:height 1.1s cubic-bezier(.16,1,.3,1);}
-.cbar.in .cbarfill{height:var(--h);}
-.cbarfill.accent{background:linear-gradient(180deg,var(--accent),color-mix(in srgb,var(--accent) 70%, transparent));}
-.cbarfill.teal{background:linear-gradient(180deg,var(--teal),color-mix(in srgb,var(--teal) 70%, transparent));}
-.cbarlbl{font-family:var(--mono);font-size:11.5px;color:var(--muted);text-align:center;}
-@media (prefers-reduced-motion:reduce){.cbarfill{transition:none;}}
-
-table.cmp{width:100%;border-collapse:collapse;font-size:13px;margin-top:20px;}
-table.cmp th,table.cmp td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);}
-table.cmp th{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);}
-table.cmp td.n{font-family:var(--mono);text-align:right;}
-table.cmp tr.self td{color:var(--accent);}
-
-.steps{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-top:24px;}
-@media (min-width:700px){.steps{grid-template-columns:repeat(4,1fr);}}
-.step{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:16px;}
-.step .n{font-family:var(--mono);color:var(--teal);font-size:12px;}
-.step h3{font-size:13.5px;margin-top:6px;}
-.step p{font-size:12.5px;color:var(--muted);margin-top:6px;}
-
-.note{background:var(--surface-2);border-left:3px solid var(--muted);padding:12px 16px;border-radius:0 4px 4px 0;font-size:13px;color:var(--muted);margin-top:24px;}
-.note b{color:var(--fg);}
-
-footer{padding:40px max(16px,env(safe-area-inset-left,0px)) calc(40px + env(safe-area-inset-bottom,0px));text-align:center;font-size:12.5px;color:var(--muted);font-family:var(--mono);}
-
-/* scroll-reveal: content rises into place once, as the reader reaches it */
-.reveal{opacity:0;transform:translateY(18px);transition:opacity .6s cubic-bezier(.16,1,.3,1),transform .6s cubic-bezier(.16,1,.3,1);}
-.reveal.in{opacity:1;transform:translateY(0);}
-@media (prefers-reduced-motion:reduce){.reveal{opacity:1;transform:none;transition:none;}}
-
-/* nav active state: marks which section is in view */
-.navlinks a{position:relative;padding-bottom:2px;transition:color .2s;}
-.navlinks a::after{content:"";position:absolute;left:0;right:100%;bottom:-3px;height:1px;background:var(--accent);transition:right .25s ease;}
-.navlinks a.active{color:var(--fg);}
-.navlinks a.active::after{right:0;}
-@media (prefers-reduced-motion: no-preference){ html{scroll-behavior:smooth;} }
-
-/* tactile feedback: buttons, cards, pipeline stages respond to pointer */
-.btn{transition:transform .15s ease,background .2s,border-color .2s;}
-.btn:active{transform:scale(.97);}
-.card{transition:transform .25s cubic-bezier(.16,1,.3,1),border-color .25s,box-shadow .25s;}
-.card:hover{transform:translateY(-4px);border-color:var(--muted);box-shadow:0 14px 32px -18px rgba(0,0,0,.45);}
-.mtile{transition:border-color .25s,transform .25s;}
-.mtile:hover{border-color:var(--accent);transform:translateY(-3px);}
-.step{transition:border-color .25s,transform .25s;}
-.step:hover{border-color:var(--teal);transform:translateY(-3px);}
-
-/* at-a-glance F1 bars: fill animates to its real value once in view */
-.glance{margin-top:20px;display:grid;gap:10px;}
-.gbar{display:grid;grid-template-columns:150px 1fr 56px;gap:10px;align-items:center;font-size:12.5px;}
-.gbar .lbl{font-family:var(--mono);color:var(--muted);text-align:right;}
-.gtrack{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden;}
-.gfill{height:100%;border-radius:4px;width:0;transition:width 1s cubic-bezier(.16,1,.3,1);}
-.gfill.accent{background:var(--accent);}
-.gfill.teal{background:var(--teal);}
-.gbar.in .gfill{width:var(--w);}
-.gval{font-family:var(--mono);text-align:right;}
-@media (prefers-reduced-motion:reduce){.gfill{transition:none;}}
+/* mobile: every multi-column layout collapses explicitly */
+@media (max-width:1100px){
+  .stages{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:40px}
+  .hero .shot{margin-right:0}
+}
+@media (max-width:860px){
+  section{padding:84px 0}
+  .nav ul{display:none}
+  .hero{padding:48px 0 48px}
+  .hero .wrap,.res,.det,.stage,.lim,.run .wrap{grid-template-columns:minmax(0,1fr);gap:40px}
+  .res{margin-top:48px}
+  .stage p{position:static}
+  .stack ul{justify-content:flex-start;gap:24px 40px}
+  .stages{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .rail{display:none}
+  .stages li::before{top:0}
+  .flow{margin-top:48px}
+  .det{margin-top:64px}
+}
+@media (max-width:520px){
+  .wrap{padding-inline:18px}
+  .stages{grid-template-columns:1fr}
+  .cta .btn{width:100%;justify-content:center}
+  .tabs button{flex:1 1 40%}
+}
 </style>
 </head>
 <body>
 
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top">Log<b>Sentinel</b></a>
+    <ul>
+      <li><a href="#results">Results</a></li>
+      <li><a href="#pipeline">Pipeline</a></li>
+      <li><a href="#app">App</a></li>
+      <li><a href="#limits">Limits</a></li>
+    </ul>
+    <a class="btn btn-ghost" href="https://github.com/AWeebTaku/LogSentinel">View on GitHub</a>
+  </div>
+</header>
 
-<nav>
-  <div class="navrow">
-    <div class="brand"><span class="dot">▸</span> LogSentinel</div>
-    <div class="navlinks" id="navlinks">
-      <a href="#product" data-nav="product">Product</a>
-      <a href="#portals" data-nav="portals">Portals</a>
-      <a href="#research" data-nav="research">Research</a>
-      <a href="https://github.com/AWeebTaku/LogSentinel">Source</a>
+<main id="top">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Catch anomalous logs <em>as they stream.</em></h1>
+        <p class="lead">Unsupervised detection over Kafka, trained on normal traffic only. Every number here was measured by the system itself.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="#run">Run the demo
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M221.66 133.66l-72 72a8 8 0 0 1-11.32-11.32L196.69 136H40a8 8 0 0 1 0-16h156.69l-58.35-58.34a8 8 0 0 1 11.32-11.32l72 72a8 8 0 0 1 0 11.32z"/></svg>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/AWeebTaku/LogSentinel">View on GitHub</a>
+        </div>
+      </div>
+      <figure class="shot">
+        <img src="img/logsentinel-1.jpg" width="1000" height="625" alt="LogSentinel dashboard during a replay: events per second, consumer lag, open sessions, alerts and latency charts" fetchpriority="high">
+      </figure>
     </div>
   </div>
-</nav>
 
-<div class="wrap">
+  <div class="stack">
+    <div class="wrap">
+      <ul aria-label="Built with">
+        <li><img src="img/logos/python.svg" alt="Python" height="28" width="28"></li>
+        <li><img src="img/logos/kafka.svg" alt="Apache Kafka" height="28" width="28"></li>
+        <li><img src="img/logos/fastapi.svg" alt="FastAPI" height="28" width="28"></li>
+        <li><img src="img/logos/react.svg" alt="React" height="28" width="28"></li>
+        <li><img src="img/logos/sqlite.svg" alt="SQLite" height="28" width="28"></li>
+      </ul>
+    </div>
+  </div>
 
-<section class="hero" id="top">
-  <div class="herogrid">
-    <div>
-      <p class="eyebrow">Real-time log anomaly detection</p>
-      <h1>Logs stream in. Anomalies get flagged before anyone has to go looking.</h1>
-      <p class="sub">An unsupervised Kafka pipeline that scores logs trained only on normal traffic. Also the measurement instrument behind an M.Sc. thesis on real-time log analytics.</p>
-      <div class="heroactions">
-        <a class="btn primary" href="#research">Read the research</a>
-        <a class="btn ghost" href="#portals">See the app</a>
+  <section id="results" class="results">
+    <div class="wrap">
+      <div class="head rv">
+        <h2>Same detections, far less overhead.</h2>
+        <p class="lead">I benchmarked the plain Python engine against a Spark Structured Streaming port of it. 69 matched runs, identical alerts in every one.</p>
+      </div>
+      <div class="res">
+        <div class="big rv">120-250x
+          <small>less added latency on the same detections, Python engine vs Spark local[2]</small>
+        </div>
+        <div class="bars rv" role="img" aria-label="Throughput: Python engine about 50,000 events per second, Spark local[2] about 3,000 events per second">
+          <div class="bar">
+            <b><span>Python engine</span><span>~50,000 events/s</span></b>
+            <i style="width:100%"></i>
+          </div>
+          <div class="bar spark">
+            <b><span>Spark local[2]</span><span>~3,000 events/s</span></b>
+            <i style="width:6%"></i>
+          </div>
+        </div>
+      </div>
+      <p class="note rv"><strong>One machine only.</strong> The result says Spark's overhead is not worth paying at this scale. It says nothing about Spark across a real cluster, which is where Spark earns its keep.</p>
+    </div>
+  </section>
+
+  <section id="pipeline" class="pipe">
+    <div class="wrap">
+      <h2 class="rv">From raw line to alert in one pass.</h2>
+      <p class="lead rv">Logs are replayed into Kafka, parsed into templates, grouped by session and scored. Alerts land in SQLite and show up in the UI.</p>
+      <div class="flow">
+        <div class="rail" aria-hidden="true"></div>
+        <ol class="stages">
+          <li class="rv"><h3>Replay</h3><p>A producer feeds real HDFS and BGL logs at a rate you choose.</p></li>
+          <li class="rv"><h3>Kafka</h3><p>Lines arrive on <code>logs-raw</code> and can be replayed at will.</p></li>
+          <li class="rv"><h3>Drain</h3><p>Template parsing strips the noisy, high-cardinality text from each line.</p></li>
+          <li class="rv"><h3>Features</h3><p>Templates become TF-IDF or count vectors for each session.</p></li>
+          <li class="rv"><h3>Score</h3><p>The active model bundle scores each session against its threshold.</p></li>
+          <li class="rv"><h3>Alert</h3><p>Hits go to <code>alerts-critical</code>, then SQLite, FastAPI and the UI.</p></li>
+        </ol>
+      </div>
+      <div class="det">
+        <div class="rv">
+          <h3>Trained on normal sessions only.</h3>
+          <p>No labeled attacks required. Anything the model cannot reconstruct or isolate becomes an alert.</p>
+        </div>
+        <div class="rv">
+          <h3>Three detectors, one interface.</h3>
+          <p>Isolation Forest, PCA reconstruction error and a small autoencoder. A trained bundle can be registered and promoted without restarting the stream.</p>
+        </div>
       </div>
     </div>
-    <div class="term" aria-hidden="true">
-      <div class="termbar"><span></span><span></span><span></span></div>
-      <div class="termbody">
-        <div class="tline ok">hdfs-dn: 10.251.x.x:50010 Receiving block blk_-112... src: /10.251.x.x</div>
-        <div class="tline ok">hdfs-dn: PacketResponder 2 for block blk_-112... terminating</div>
-        <div class="tline ok">hdfs-dn: Verification succeeded for blk_-199...</div>
-        <div class="tline alert">▸ ALERT  score 0.91  template_drift + retry_burst  node dn-07</div>
-        <div class="tline ok muted">→ alerts-critical  &nbsp;<span class="caret"></span></div>
+  </section>
+
+  <section id="app">
+    <div class="wrap">
+      <h2 class="rv">An operator UI ships with it.</h2>
+      <p class="lead rv">Built with React and IBM Carbon. Start a replay, watch the stream, triage what it flags.</p>
+      <div class="tabs rv" role="tablist" aria-label="App screens">
+        <button role="tab" id="t0" aria-selected="true" aria-controls="p0">Dashboard</button>
+        <button role="tab" id="t1" aria-selected="false" aria-controls="p1" tabindex="-1">Alerts</button>
+        <button role="tab" id="t2" aria-selected="false" aria-controls="p2" tabindex="-1">Source</button>
+        <button role="tab" id="t3" aria-selected="false" aria-controls="p3" tabindex="-1">Models</button>
+      </div>
+      <div class="stage">
+        <p id="cap">Live throughput, consumer lag, alert latency and open sessions for the current run.</p>
+        <div class="panes">
+          <figure class="shot on" id="p0" role="tabpanel" aria-labelledby="t0"><img src="img/logsentinel-1.jpg" width="1000" height="625" loading="lazy" alt="Dashboard screen with live throughput, consumer lag and latency charts"></figure>
+          <figure class="shot" id="p1" role="tabpanel" aria-labelledby="t1"><img src="img/logsentinel-2.jpg" width="1000" height="625" loading="lazy" alt="Alerts screen with a filterable table of flagged sessions and a triage panel"></figure>
+          <figure class="shot" id="p2" role="tabpanel" aria-labelledby="t2"><img src="img/logsentinel-3.jpg" width="1000" height="625" loading="lazy" alt="Source screen for starting a replay run and injecting anomaly scenarios"></figure>
+          <figure class="shot" id="p3" role="tabpanel" aria-labelledby="t3"><img src="img/logsentinel-4.jpg" width="1000" height="625" loading="lazy" alt="Models screen with the model registry and a train-a-new-model form"></figure>
+        </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<section id="product">
-  <h2 class="reveal" style="font-size:24px">What it does</h2>
-  <p class="muted reveal" style="margin-top:12px">A replayable producer feeds raw log lines through a parsing, feature-extraction, and scoring pipeline in real time. Three unsupervised detectors (Isolation Forest, PCA reconstruction error, and a small autoencoder) run behind one common model interface, trained only on normal sessions.</p>
-
-  <div class="pipeline reveal" aria-hidden="true">
-    <div class="panim-track" id="panim">
-      <div class="pstage active">replay / live-feed</div>
-      <div class="pstage">Kafka: logs-raw</div>
-      <div class="pstage">Drain parsing</div>
-      <div class="pstage">TF-IDF features</div>
-      <div class="pstage">model scoring</div>
-      <div class="pstage alert">alerts-critical</div>
-      <div class="pstage">FastAPI + UI</div>
+  <section id="limits" class="pipe">
+    <div class="wrap lim">
+      <div class="rv">
+        <h2>Known limits.</h2>
+        <p class="lead">What I would fix first, and what the benchmark does not show.</p>
+      </div>
+      <dl>
+        <div class="rv"><dt>A crash loses in-flight session context.</dt><dd>Kafka offsets auto-commit on a timer and open-session state lives in process memory. Stored alerts and raw logs survive, but the engine's own progress does not.</dd></div>
+        <div class="rv"><dt>The Spark engine is research-only.</dt><dd>It exists to run the comparison above. It is not wired into the app and publishes no live metrics.</dd></div>
+        <div class="rv"><dt>The benchmark is single-machine.</dt><dd>It measures this project's workload on one box. Linux x86-64 is the tested platform.</dd></div>
+      </dl>
     </div>
-    <div class="pdots" id="pdots">
-      <span class="pdot active"></span><span class="pdot"></span><span class="pdot"></span><span class="pdot"></span><span class="pdot"></span><span class="pdot"></span><span class="pdot"></span>
+  </section>
+
+  <section id="run" class="run">
+    <div class="wrap">
+      <div class="rv">
+        <h2>Try it locally.</h2>
+        <ol class="steps">
+          <li>Run the commands on the right. <b>make demo</b> builds the sample data and a model if they are missing.</li>
+          <li>Open <b>localhost:8000</b> and go to <b>Source</b>.</li>
+          <li>Press <b>Start source</b>. Real HDFS logs flow through Kafka and alerts appear on the Dashboard.</li>
+        </ol>
+        <div class="links">
+          <a class="btn btn-primary" href="https://github.com/AWeebTaku/LogSentinel">View on GitHub</a>
+          <a class="btn btn-ghost" href="https://github.com/AWeebTaku/LogSentinel/blob/main/docs/install.md">Install guide</a>
+        </div>
+      </div>
+      <div class="term rv">
+        <button class="copy" type="button" aria-label="Copy commands">Copy</button>
+        <pre id="cmds"><span class="c"># needs Python 3.12 and Node</span>
+<span class="p">$ </span>git clone https://github.com/AWeebTaku/LogSentinel.git logsentinel
+<span class="p">$ </span>cd logsentinel
+<span class="p">$ </span>python3.12 -m venv .venv &amp;&amp; source .venv/bin/activate
+<span class="p">$ </span>python -m pip install -r requirements.txt -e '.[dev]'
+<span class="p">$ </span>make demo</pre>
+      </div>
     </div>
-    <div class="pipeline-static">
-      <div class="pstage">replay / live-feed</div>
-      <div class="pstage">Kafka: logs-raw</div>
-      <div class="pstage">Drain parsing</div>
-      <div class="pstage">TF-IDF features</div>
-      <div class="pstage">model scoring</div>
-      <div class="pstage alert">alerts-critical</div>
-      <div class="pstage">FastAPI + UI</div>
-    </div>
-  </div>
-
-  <p class="muted reveal" style="font-size:13px">Every stage is timed and counted: the numbers below come from the app, not a slide deck.</p>
-</section>
-
-<section id="portals">
-  <h2 class="reveal" style="font-size:24px">Three portals, one engine</h2>
-  <p class="muted reveal" style="margin-top:12px">Genuinely separate apps: own routes, own gating enforced server-side, not one UI with hidden tabs.</p>
-  <div class="grid3">
-    <div class="card reveal">
-      <div class="cardicon op">◎</div>
-      <h3>Operator: watch &amp; respond</h3>
-      <p>Live dashboard, alert inbox, source controls. Train/inject/experiment routes 404 here, refused server-side.</p>
-    </div>
-    <div class="card reveal" style="transition-delay:.08s">
-      <div class="cardicon ad">⚙</div>
-      <h3>Admin: train &amp; promote</h3>
-      <p>Superset of operator. <code>make staging</code> and <code>make production</code> give each its own Kafka and SQLite.</p>
-    </div>
-    <div class="card reveal" style="transition-delay:.16s">
-      <div class="cardicon pg">▶</div>
-      <h3>Playground: try it in two minutes</h3>
-      <p>Standalone portal (<code>make playground</code>), just Start, Stop, Inject. No models, no alerts.</p>
-    </div>
-  </div>
-</section>
-
-<section id="research">
-  <p class="eyebrow teal reveal">Research</p>
-  <h2 class="reveal" style="font-size:24px">Architecting an elastic, high-throughput pipeline for real-time distributed log analytics and unsupervised anomaly detection</h2>
-  <p class="muted reveal" style="margin-top:12px">M.Sc. thesis: a literature survey and a proposed detection architecture, benchmarked against real external systems. LogSentinel is the applied case study, not the headline finding.</p>
-
-  <h3 class="reveal" style="font-size:15px;margin-top:36px;color:var(--teal)">Headline result: plain Python beats Spark at this scale</h3>
-  <p class="muted reveal" style="margin-top:8px;font-size:13.5px">69 matched runs, byte-identical detections both ways. The gap is drawn to scale below, not stated.</p>
-  <div class="chart reveal">
-    <div class="cbar"><div class="cbarval"><span class="cnt" data-to="50000" data-fmt="comma">0</span>/s</div><div class="cbartrack"><div class="cbarfill accent" style="--h:150px"></div></div><div class="cbarlbl">Python<br>engine</div></div>
-    <div class="cbar"><div class="cbarval">~<span class="cnt" data-to="3000" data-fmt="comma">0</span>/s</div><div class="cbartrack"><div class="cbarfill teal" style="--h:9px"></div></div><div class="cbarlbl">Spark<br>local[2]</div></div>
-  </div>
-  <div class="metrics reveal" style="grid-template-columns:repeat(2,1fr)">
-    <div class="mtile"><div class="v tnum">120-250x</div><div class="l">Spark's added latency</div></div>
-    <div class="mtile"><div class="v tnum">69/69</div><div class="l">runs, identical detections</div></div>
-  </div>
-
-  <h3 class="reveal" style="font-size:15px;margin-top:40px;color:var(--teal)">Comparative study: self-run benchmarks, not just citations</h3>
-  <p class="muted reveal" style="margin-top:8px;font-size:13.5px">LogSentinel's detectors run through PyOD and the original <code>loglizer</code> (ISSRE 2016) toolkit on identical feature splits, a correctness cross-check rather than a cherry-picked win.</p>
-  <div class="reveal" style="overflow-x:auto">
-  <table class="cmp">
-    <tr><th>Dataset</th><th>Detector</th><th>F1</th><th>Source</th></tr>
-    <tr class="self"><td>HDFS</td><td>Autoencoder (LogSentinel)</td><td class="n">0.997</td><td>self-run</td></tr>
-    <tr><td>HDFS</td><td>LogBERT (reported)</td><td class="n">0.823</td><td>arXiv 2103.04475</td></tr>
-    <tr><td>BGL</td><td>PCA (LogSentinel)</td><td class="n tnum">0.377</td><td>self-run</td></tr>
-    <tr><td>BGL</td><td>PCA (PyOD, same features)</td><td class="n tnum">0.600</td><td>self-run</td></tr>
-    <tr><td>BGL</td><td>LogBERT (reported)</td><td class="n tnum">0.908</td><td>arXiv 2103.04475</td></tr>
-    <tr><td>Thunderbird</td><td>Autoencoder (LogSentinel)</td><td class="n tnum">0.768</td><td>self-run</td></tr>
-    <tr><td>Thunderbird</td><td>LogBERT (reported)</td><td class="n tnum">0.966</td><td>arXiv 2103.04475</td></tr>
-  </table>
-  </div>
-
-  <div class="glance reveal">
-    <div class="gbar" style="--w:99.7%"><div class="lbl">HDFS, autoencoder</div><div class="gtrack"><div class="gfill accent"></div></div><div class="gval">0.997</div></div>
-    <div class="gbar" style="--w:82.3%"><div class="lbl">HDFS, LogBERT</div><div class="gtrack"><div class="gfill teal"></div></div><div class="gval">0.823</div></div>
-    <div class="gbar" style="--w:37.7%"><div class="lbl">BGL, autoencoder</div><div class="gtrack"><div class="gfill accent"></div></div><div class="gval">0.377</div></div>
-    <div class="gbar" style="--w:90.8%"><div class="lbl">BGL, LogBERT</div><div class="gtrack"><div class="gfill teal"></div></div><div class="gval">0.908</div></div>
-  </div>
-
-  <p class="note reveal">Matches independent implementations on HDFS, loses cleanly to sequence-aware LogBERT where event <i>order</i> carries the signal. <b>Reported both ways</b>, not just the favorable half.</p>
-
-  <h3 class="reveal" style="font-size:15px;margin-top:40px;color:var(--teal)">Methodology, in brief</h3>
-  <div class="steps reveal">
-    <div class="step"><div class="n">01</div><h3>Literature survey</h3><p>Field evolution: rule-based → classical ML → deep sequence models → the streaming-framework assumption this thesis questions.</p></div>
-    <div class="step"><div class="n">02</div><h3>Proposed system</h3><p>An architecture decision rule: template-frequency signal → classical detector is competitive; event-order signal → a sequence model is structurally necessary.</p></div>
-    <div class="step"><div class="n">03</div><h3>Applied case study</h3><p>LogSentinel implements the proposal and supplies the measured numbers: E1-E8 experiments on HDFS, BGL, and a 20M-line Thunderbird prefix.</p></div>
-    <div class="step"><div class="n">04</div><h3>Comparative results</h3><p>Self-run PyOD/loglizer benchmarks, cited DeepLog/LogAnomaly/LogBERT figures, and a qualitative placement against ELK/Splunk-style pipelines.</p></div>
-  </div>
-
-  <p class="muted reveal" style="font-size:13px;margin-top:28px">Deployed, this sits as a detection layer feeding a SIEM, not replacing one, and the throughput figures above are single-host. The thesis states that caveat next to the claim, not buried in a limitations section.</p>
-
-  <h3 class="reveal" style="font-size:15px;margin-top:40px;color:var(--teal)">What I'd change next</h3>
-  <p class="muted reveal" style="margin-top:8px;font-size:13.5px">Kafka offsets auto-commit on a timer and open-session state lives only in process memory, so a crash loses in-flight session context (not stored logs — just the engine's progress through them). A real deployment needs that fixed before anything else here — likely Spark's own checkpointing, exercised for real this time, or an equivalent write-ahead log on the Python engine.</p>
-</section>
-
-</div>
+  </section>
+</main>
 
 <footer>
-  LogSentinel, M.Sc. final-semester research and project &nbsp;&middot;&nbsp; <a href="https://github.com/AWeebTaku/LogSentinel">github.com/AWeebTaku/LogSentinel</a>
+  <div class="wrap">
+    <span>LogSentinel by Aditya Chaurasiya. MIT licensed.</span>
+    <nav>
+      <a href="https://github.com/AWeebTaku/LogSentinel">GitHub</a>
+      <a href="https://github.com/AWeebTaku/LogSentinel/blob/main/docs/install.md">Install guide</a>
+      <a href="https://aditya-chaurasiya-portfolio.vercel.app/">Portfolio</a>
+    </nav>
+  </div>
 </footer>
 
 <script>
-(function(){
-  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+(() => {
+  // Scroll reveal and bar growth: IntersectionObserver, runs once per element.
+  const io = "IntersectionObserver" in window ? new IntersectionObserver((es) => {
+    es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { threshold: .2 }) : null;
+  document.querySelectorAll(".rv,.bar").forEach((el) => io ? io.observe(el) : el.classList.add("in"));
 
-  // scroll-reveal: fade/rise each marked block in once, skip entirely under reduced motion
-  var revealEls = document.querySelectorAll('.reveal');
-  if (reduced || !('IntersectionObserver' in window)) {
-    revealEls.forEach(function(el){ el.classList.add('in'); });
-  } else {
-    var io = new IntersectionObserver(function(entries){
-      entries.forEach(function(entry){
-        if (entry.isIntersecting) {
-          entry.target.classList.add('in');
-          io.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-    revealEls.forEach(function(el){ io.observe(el); });
-  }
-
-  // animated-glance bars and the throughput chart: trigger their CSS size transition the same way
-  document.querySelectorAll('.gbar, .cbar').forEach(function(el){
-    if (reduced || !('IntersectionObserver' in window)) { el.classList.add('in'); return; }
-    var bio = new IntersectionObserver(function(entries){
-      entries.forEach(function(entry){
-        if (entry.isIntersecting) { entry.target.classList.add('in'); bio.unobserve(entry.target); }
-      });
-    }, { threshold: 0.4 });
-    bio.observe(el);
+  // Tabs for the app screens.
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  const caps = [
+    "Live throughput, consumer lag, alert latency and open sessions for the current run.",
+    "Triage what the engine flagged. Marking false positives feeds back into threshold tuning.",
+    "Replay HDFS logs through Kafka and inject anomalous scenarios while the stream runs.",
+    "Register, compare and promote detection bundles without restarting the stream."
+  ];
+  const pick = (i) => {
+    tabs.forEach((t, j) => { t.setAttribute("aria-selected", j === i); t.tabIndex = j === i ? 0 : -1; });
+    document.querySelectorAll(".panes .shot").forEach((p, j) => p.classList.toggle("on", j === i));
+    document.getElementById("cap").textContent = caps[i];
+  };
+  tabs.forEach((t, i) => {
+    t.addEventListener("click", () => pick(i));
+    t.addEventListener("keydown", (e) => {
+      const n = e.key === "ArrowRight" ? (i + 1) % 4 : e.key === "ArrowLeft" ? (i + 3) % 4 : null;
+      if (n !== null) { pick(n); tabs[n].focus(); e.preventDefault(); }
+    });
   });
 
-  // headline throughput numbers count up once, instead of appearing as static text
-  document.querySelectorAll('.cnt').forEach(function(el){
-    var target = parseInt(el.getAttribute('data-to'), 10);
-    var fmt = function(n){ return el.getAttribute('data-fmt') === 'comma' ? n.toLocaleString('en-US') : String(n); };
-    if (reduced || !('IntersectionObserver' in window)) { el.textContent = fmt(target); return; }
-    var done = false;
-    var cio = new IntersectionObserver(function(entries){
-      entries.forEach(function(entry){
-        if (entry.isIntersecting && !done) {
-          done = true;
-          var start = performance.now(), dur = 900;
-          function tick(now){
-            var p = Math.min(1, (now - start) / dur);
-            var eased = 1 - Math.pow(1 - p, 3);
-            el.textContent = fmt(Math.round(target * eased));
-            if (p < 1) requestAnimationFrame(tick);
-          }
-          requestAnimationFrame(tick);
-          cio.unobserve(el);
-        }
-      });
-    }, { threshold: 0.5 });
-    cio.observe(el);
+  // Copy button.
+  const btn = document.querySelector(".copy");
+  btn.addEventListener("click", async () => {
+    const text = [...document.querySelectorAll("#cmds")][0].textContent
+      .split("\n").filter((l) => l.startsWith("$ ")).map((l) => l.slice(2)).join("\n");
+    try { await navigator.clipboard.writeText(text); btn.textContent = "Copied"; }
+    catch { btn.textContent = "Press Ctrl+C"; }
+    setTimeout(() => (btn.textContent = "Copy"), 1800);
   });
-
-  // nav active-section tracking: feedback on where the reader actually is
-  var navLinks = document.querySelectorAll('#navlinks a[data-nav]');
-  var sections = Array.prototype.map.call(navLinks, function(a){ return document.getElementById(a.getAttribute('data-nav')); });
-  if (sections.length && 'IntersectionObserver' in window) {
-    var sio = new IntersectionObserver(function(entries){
-      entries.forEach(function(entry){
-        var link = document.querySelector('#navlinks a[data-nav="' + entry.target.id + '"]');
-        if (entry.isIntersecting) {
-          navLinks.forEach(function(a){ a.classList.remove('active'); });
-          link.classList.add('active');
-        }
-      });
-    }, { rootMargin: '-45% 0px -45% 0px' });
-    sections.forEach(function(s){ if (s) sio.observe(s); });
-  }
-
-  // pipeline widget: cycle one stage at a time instead of laying all seven out side by side
-  if (!reduced) {
-    var track = document.getElementById('panim');
-    if (track) {
-      var stages = track.querySelectorAll('.pstage');
-      var dots = document.querySelectorAll('#pdots .pdot');
-      var idx = 0;
-      setInterval(function(){
-        stages[idx].classList.remove('active');
-        dots[idx].classList.remove('active');
-        idx = (idx + 1) % stages.length;
-        stages[idx].classList.add('active');
-        dots[idx].classList.add('active');
-      }, 1600);
-    }
-  }
-
-  // terminal demo: replay the tail so it keeps reading as a live stream, not a one-shot load animation
-  if (!reduced) {
-    var term = document.querySelector('.termbody');
-    if (term) {
-      var lines = term.querySelectorAll('.tline');
-      setInterval(function(){
-        lines.forEach(function(l){ l.style.animation = 'none'; });
-        requestAnimationFrame(function(){
-          lines.forEach(function(l){ l.style.animation = ''; });
-        });
-      }, 6000);
-    }
-  }
 })();
 </script>
 </body>
