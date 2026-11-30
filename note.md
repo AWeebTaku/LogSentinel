@@ -27,7 +27,7 @@ which is what the UI's "Start a run" actually launches. There is no way to pick 
 Running Spark in `local[N]` mode (one machine, a handful of threads) against the plain Python
 engine, on this project's exact workload (Drain parsing + lightweight per-session scoring, not
 heavy batch computation): Python sustained ~50,000 events/s; Spark local[2] sustained ~3,000, with
-120-250x higher latency, on byte-identical detections. See
+roughly 120-180x higher latency at 3,000 events/s, with the same alert counts at the shared rates. See
 `../logsentinel-research/docs/comparative-study/` and the research paper's Spark comparison section
 for the full numbers.
 

@@ -30,15 +30,16 @@ quality are things the app actually produces, not numbers asserted in a slide de
 
 ## Results
 
-One-page write-up with the key chart: **[aweebtaku.github.io/LogSentinel](https://aweebtaku.github.io/LogSentinel/)**
-(built from [docs/index.html](docs/index.html), served by GitHub Pages).
+Landing page: **[aweebtaku.github.io/LogSentinel](https://aweebtaku.github.io/LogSentinel/)**. Benchmark write-up with charts: **[research page](https://aweebtaku.github.io/LogSentinel/research.html)**
+(built from [docs/](docs/), served by GitHub Pages).
 
-Headline: on 69 matched runs, the plain-Python engine matched Spark's detections exactly while
-sustaining ~50,000 events/s against Spark `local[2]`'s ~3,000 — 120-250x less added latency (see
+Headline: in a 69-run benchmark, the plain-Python engine gave the same alert counts as Spark at the
+shared rates (1k, 3k, 5k events/s) while sustaining ~50,000 events/s against Spark `local[2]`'s ~3,000,
+with roughly 120-180x less added latency at 3,000 events/s (see
 [note.md](note.md) for the full caveat on what that result does and doesn't say about Spark at
-cluster scale). The same page also reports detection quality (F1 per dataset/detector, including
-where LogSentinel's classical detectors lose cleanly to sequence-aware LogBERT) and an honest
-limits section — not just the favorable half.
+cluster scale). The research page also reports detection quality (F1 per dataset and detector,
+including where the classical detectors fall well behind sequence-aware LogBERT on BGL) and a
+limits section, not just the favorable half.
 
 ## Features
 
