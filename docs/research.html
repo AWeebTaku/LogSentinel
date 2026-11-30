@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogSentinel research: Python or Spark for log anomaly detection</title>
+<meta name="description" content="A matched comparison of a plain Python streaming engine and its Spark port on the same log anomaly detection workload: throughput, latency and identical detections.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#0e0e0f">
+<meta property="og:title" content="LogSentinel research">
+<meta property="og:description" content="Python vs Spark for log anomaly detection, measured on one machine.">
+<link rel="icon" href="data:,">
+<link rel="preload" href="fonts/geist-700.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add("js")</script>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html">Log<b>Sentinel</b></a>
+    <ul>
+      <li><a href="index.html">Overview</a></li>
+      <li><a href="#method">Method</a></li>
+      <li><a href="#findings">Findings</a></li>
+      <li><a href="#limits">Limits</a></li>
+    </ul>
+    <a class="btn btn-ghost" href="https://github.com/AWeebTaku/LogSentinel">View on GitHub</a>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero rhero">
+    <div class="wrap">
+      <div>
+        <h1>Python or Spark, <em>on one machine.</em></h1>
+        <p class="lead">Two engines run the same detector on the same logs. Which one keeps up, and does it change the alerts?</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="#findings">Read the findings
+            <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66 149.66l-72 72a8 8 0 0 1-11.32 0l-72-72a8 8 0 0 1 11.32-11.32L120 196.69V40a8 8 0 0 1 16 0v156.69l58.34-58.35a8 8 0 0 1 11.32 11.32z"/></svg>
+          </a>
+          <a class="btn btn-ghost" href="index.html">Back to overview</a>
+        </div>
+      </div>
+      <figure class="chart">
+        <h2>Sustained throughput</h2>
+        <div class="bars rv" role="img" aria-label="Throughput: Python engine about 50,000 events per second, Spark local[2] about 3,000 events per second">
+          <div class="bar">
+            <b><span>Python engine</span><span>~50,000 events/s</span></b>
+            <i style="width:100%"></i>
+          </div>
+          <div class="bar spark">
+            <b><span>Spark local[2]</span><span>~3,000 events/s</span></b>
+            <i style="width:6%"></i>
+          </div>
+        </div>
+        <small>Same workload, same detections, one machine.</small>
+      </figure>
+    </div>
+  </div>
+
+  <section id="method" class="pipe method">
+    <div class="wrap">
+      <h2 class="rv">How it was measured.</h2>
+      <p class="lead rv">LogSentinel was built as a measuring instrument. Every stage of the pipeline is timed and counted by the app itself.</p>
+      <dl class="facts">
+        <div class="rv"><dt>Workload</dt><dd>Drain template parsing plus light per-session scoring. Not heavy batch computation.</dd></div>
+        <div class="rv"><dt>Engines</dt><dd>The plain Python engine, and a Spark Structured Streaming port run in local mode with two threads.</dd></div>
+        <div class="rv"><dt>Same logic</dt><dd>Both parse with Drain, featurize with TF-IDF and score with the same PCA, Isolation Forest or autoencoder code. Spark uses <code>mapInPandas</code> and <code>applyInPandasWithState</code>.</dd></div>
+        <div class="rv"><dt>Input</dt><dd>Real log sessions replayed through Kafka at a controlled rate.</dd></div>
+        <div class="rv"><dt>Runs</dt><dd>69 matched runs, each pairing the two engines on the same input.</dd></div>
+        <div class="rv"><dt>Compared</dt><dd>Events per second sustained, added latency, and whether the alerts match.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="findings">
+    <div class="wrap">
+      <h2 class="rv">Same alerts, far less overhead.</h2>
+      <div class="bento">
+        <div class="cell hot rv">
+          <div>
+            <h3>Added latency</h3>
+            <p>Spark local[2] added 120-250x more latency than the Python engine on the same events.</p>
+          </div>
+          <div class="num">120-250x</div>
+        </div>
+        <div class="cell alt rv">
+          <h3>Throughput</h3>
+          <div class="bars">
+            <div class="bar"><b><span>Python</span><span>~50,000/s</span></b><i style="width:100%"></i></div>
+            <div class="bar spark"><b><span>Spark</span><span>~3,000/s</span></b><i style="width:6%"></i></div>
+          </div>
+        </div>
+        <div class="cell rv">
+          <h3>Detections</h3>
+          <div class="num2">69 of 69</div>
+          <p>Matched runs produced identical detections, so the gap is cost, not accuracy.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pipe">
+    <div class="wrap">
+      <h2 class="rv">What it does and does not say.</h2>
+      <div class="twocol">
+        <div class="rv">
+          <h3>It says</h3>
+          <p>At this scale, on one machine, Spark's overhead is not worth paying. The detections are the same, and the plain engine is far faster and lighter.</p>
+          <p>For light, per-key streaming work, more Kafka partitions and more Python workers is the usual way to scale, and needs no Spark.</p>
+        </div>
+        <div class="rv">
+          <h3>It does not say</h3>
+          <p>That Spark is never worth it. Spark earns its keep by spreading work across a cluster, and a local-mode run cannot show that. It would start to pay off if:</p>
+          <ul>
+            <li>log volume outgrows a handful of Python processes, or</li>
+            <li>a multi-node Spark cluster already exists to run it on.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2 class="rv">Also measured.</h2>
+      <ul class="tags rv">
+        <li>Ablations</li>
+        <li>Concept drift</li>
+        <li>Early detection of incomplete sessions</li>
+        <li>GC and system monitoring</li>
+        <li>F1 per dataset and detector</li>
+        <li>LogBERT comparison</li>
+      </ul>
+      <p class="fine rv">Detection quality is reported on HDFS_v1 and BGL. The classical detectors lose clearly to the sequence-aware LogBERT, and the write-up says where. The paper and raw experiment outputs are kept in a private thesis copy, not in the public repo.</p>
+    </div>
+  </section>
+
+  <section id="limits" class="pipe">
+    <div class="wrap lim">
+      <div class="rv">
+        <h2>Known limits.</h2>
+        <p class="lead">What the benchmark leaves open.</p>
+      </div>
+      <dl>
+        <div class="rv"><dt>The benchmark is single-machine.</dt><dd>It measures this project's workload on one box. Linux x86-64 is the tested platform.</dd></div>
+        <div class="rv"><dt>The Spark engine is research-only.</dt><dd>It exists to run this comparison. It is not wired into the app and publishes no live metrics.</dd></div>
+        <div class="rv"><dt>Spark's checkpoint recovery is untested.</dt><dd>The benchmark scripts wipe the checkpoint at the start of every run, so recovery has never been exercised end to end.</dd></div>
+        <div class="rv"><dt>A Python engine crash loses session context.</dt><dd>Kafka offsets auto-commit on a timer and open-session state lives in process memory. Stored alerts and raw logs survive, but the engine's progress does not.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="run">
+    <div class="wrap">
+      <div class="rv">
+        <h2>Read the code.</h2>
+        <p class="lead">Both engines are in the repo, so the comparison can be checked.</p>
+        <div class="links">
+          <a class="btn btn-primary" href="https://github.com/AWeebTaku/LogSentinel">View on GitHub</a>
+        </div>
+      </div>
+      <div class="srcs rv">
+        <a href="https://github.com/AWeebTaku/LogSentinel/blob/main/src/logsentinel/stream/engine.py"><b>stream/engine.py</b><span>The plain Python engine</span></a>
+        <a href="https://github.com/AWeebTaku/LogSentinel/blob/main/src/logsentinel/stream/spark_engine.py"><b>stream/spark_engine.py</b><span>The Spark port</span></a>
+        <a href="https://github.com/AWeebTaku/LogSentinel/blob/main/note.md"><b>note.md</b><span>Spark status and what is missing</span></a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>LogSentinel by Aditya Chaurasiya. MIT licensed.</span>
+    <nav>
+      <a href="index.html">Overview</a>
+      <a href="https://github.com/AWeebTaku/LogSentinel">GitHub</a>
+      <a href="https://aditya-chaurasiya-portfolio.vercel.app/">Portfolio</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="site.js" defer></script>
+</body>
+</html>
