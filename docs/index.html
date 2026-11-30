@@ -72,13 +72,13 @@ p{text-wrap:pretty}
 
 /* hero */
 .hero{padding:72px 0 64px;overflow:clip}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,6fr);gap:48px;align-items:center}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:56px;align-items:center}
 .hero h1{font-size:clamp(2.3rem,3.7vw,3.5rem);line-height:1.04}
 .hero h1 em{font-style:normal;color:var(--accent)}
 .hero .lead{font-size:18px;margin-top:24px}
 .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:36px}
 .shot{position:relative;border:1px solid var(--line);border-radius:var(--r);overflow:hidden;background:var(--bg-2);box-shadow:0 30px 70px -28px rgba(0,0,0,.7),0 1px 0 rgba(255,255,255,.05) inset}
-.hero .shot{margin-right:-96px}
+.hero .shot{margin:0}
 .hero .shot img{width:100%}
 
 /* stack logos */
@@ -122,13 +122,13 @@ section{padding:128px 0}
 .det h3{font-size:clamp(1.5rem,2.4vw,2rem)}
 
 /* app tabs */
-.tabs{display:flex;gap:6px;margin-top:48px;flex-wrap:wrap}
+.tabs{display:flex;gap:6px;margin-top:32px;flex-wrap:wrap}
 .tabs button{font:600 15px/1 var(--sans);color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:var(--r);padding:13px 20px;cursor:pointer;transition:color .2s,border-color .2s,background .2s}
 .tabs button:hover{color:var(--text);border-color:#46464b}
 .tabs button[aria-selected=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,3.2fr);gap:40px;margin-top:28px;align-items:start}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:48px;margin-top:24px;align-items:start}
 .stage p{color:var(--muted);font-size:16px;position:sticky;top:96px}
-.panes .shot{display:none}
+.panes .shot{display:none;max-width:680px}
 .panes .shot.on{display:block;animation:swap .5s var(--ease)}
 @keyframes swap{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 
@@ -164,7 +164,7 @@ footer a:hover{color:var(--text)}
   .hero .wrap>div:first-child>*{opacity:0;transform:translateY(22px);animation:up .9s var(--ease) forwards}
   .hero .wrap>div:first-child>*:nth-child(2){animation-delay:.08s}
   .hero .wrap>div:first-child>*:nth-child(3){animation-delay:.16s}
-  .hero .shot{opacity:0;transform:translateX(48px);animation:slide 1.1s .15s var(--ease) forwards}
+  .hero .shot{opacity:0;transform:translateX(32px);animation:slide 1.1s .15s var(--ease) forwards}
   @keyframes up{to{opacity:1;transform:none}}
   @keyframes slide{to{opacity:1;transform:none}}
   .js .rv{opacity:0;transform:translateY(26px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
@@ -308,7 +308,7 @@ footer a:hover{color:var(--text)}
     </div>
   </section>
 
-  <section id="app">
+  <section id="app" style="padding-block:96px">
     <div class="wrap">
       <h2 class="rv">An operator UI ships with it.</h2>
       <p class="lead rv">Built with React and IBM Carbon. Start a replay, watch the stream, triage what it flags.</p>
