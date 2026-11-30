@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LogSentinel research: Python or Spark for log anomaly detection</title>
-<meta name="description" content="A matched comparison of a plain Python streaming engine and its Spark port on the same log anomaly detection workload: throughput, latency and identical detections.">
+<title>LogSentinel research: does log anomaly detection need Spark?</title>
+<meta name="description" content="Measured results from LogSentinel: a Python streaming engine against its Spark port, detection quality on HDFS, BGL and Thunderbird, concept drift, and the limits of the study.">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0e0e0f">
 <meta property="og:title" content="LogSentinel research">
-<meta property="og:description" content="Python vs Spark for log anomaly detection, measured on one machine.">
-<link rel="icon" href="data:,">
+<meta property="og:description" content="Does log anomaly detection need Spark? Measured on one machine and three real datasets.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="preload" href="fonts/geist-700.woff2" as="font" type="font/woff2" crossorigin>
 <script>document.documentElement.classList.add("js")</script>
 <link rel="stylesheet" href="site.css">
@@ -21,8 +21,9 @@
     <a class="brand" href="index.html">Log<b>Sentinel</b></a>
     <ul>
       <li><a href="index.html">Overview</a></li>
-      <li><a href="#method">Method</a></li>
-      <li><a href="#findings">Findings</a></li>
+      <li><a href="#spark">Spark</a></li>
+      <li><a href="#detection">Detection</a></li>
+      <li><a href="#drift">Drift</a></li>
       <li><a href="#limits">Limits</a></li>
     </ul>
     <a class="btn btn-ghost" href="https://github.com/AWeebTaku/LogSentinel">View on GitHub</a>
@@ -33,69 +34,140 @@
   <div class="hero rhero">
     <div class="wrap">
       <div>
-        <h1>Python or Spark, <em>on one machine.</em></h1>
-        <p class="lead">Two engines run the same detector on the same logs. Which one keeps up, and does it change the alerts?</p>
+        <h1>Does log anomaly detection <em>need Spark?</em></h1>
+        <p class="lead">Answered with repeated runs on one machine and three real datasets. Every limit is listed.</p>
         <div class="cta">
-          <a class="btn btn-primary" href="#findings">Read the findings
+          <a class="btn btn-primary" href="#spark">Read the findings
             <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M205.66 149.66l-72 72a8 8 0 0 1-11.32 0l-72-72a8 8 0 0 1 11.32-11.32L120 196.69V40a8 8 0 0 1 16 0v156.69l58.34-58.35a8 8 0 0 1 11.32 11.32z"/></svg>
           </a>
           <a class="btn btn-ghost" href="index.html">Back to overview</a>
         </div>
       </div>
       <figure class="chart">
-        <h2>Sustained throughput</h2>
-        <div class="bars rv" role="img" aria-label="Throughput: Python engine about 50,000 events per second, Spark local[2] about 3,000 events per second">
+        <h2>Sustained throughput, one machine</h2>
+        <div class="bars rv" role="img" aria-label="Python engine about 50,000 events per second, Spark local[2] about 3,000 events per second">
           <div class="bar">
-            <b><span>Python engine</span><span>~50,000 events/s</span></b>
+            <b><span>Python engine</span><span>50,000 events/s</span></b>
             <i style="width:100%"></i>
           </div>
           <div class="bar spark">
-            <b><span>Spark local[2]</span><span>~3,000 events/s</span></b>
+            <b><span>Spark local[2]</span><span>3,000 events/s</span></b>
             <i style="width:6%"></i>
           </div>
         </div>
-        <small>Same workload, same detections, one machine.</small>
+        <small>Same model, same events, same offered rate. Spark's own tolerance for "keeping up" was 10 s of backlog, Python's was 1 s.</small>
       </figure>
     </div>
   </div>
 
   <section id="method" class="pipe method">
     <div class="wrap">
-      <h2 class="rv">How it was measured.</h2>
-      <p class="lead rv">LogSentinel was built as a measuring instrument. Every stage of the pipeline is timed and counted by the app itself.</p>
+      <h2 class="rv">How it was run.</h2>
+      <p class="lead rv">LogSentinel was built as a measuring instrument: every stage is timed and counted by the app, and every claim comes from a repeated run.</p>
       <dl class="facts">
-        <div class="rv"><dt>Workload</dt><dd>Drain template parsing plus light per-session scoring. Not heavy batch computation.</dd></div>
-        <div class="rv"><dt>Engines</dt><dd>The plain Python engine, and a Spark Structured Streaming port run in local mode with two threads.</dd></div>
-        <div class="rv"><dt>Same logic</dt><dd>Both parse with Drain, featurize with TF-IDF and score with the same PCA, Isolation Forest or autoencoder code. Spark uses <code>mapInPandas</code> and <code>applyInPandasWithState</code>.</dd></div>
-        <div class="rv"><dt>Input</dt><dd>Real log sessions replayed through Kafka at a controlled rate.</dd></div>
-        <div class="rv"><dt>Runs</dt><dd>69 matched runs, each pairing the two engines on the same input.</dd></div>
-        <div class="rv"><dt>Compared</dt><dd>Events per second sustained, added latency, and whether the alerts match.</dd></div>
+        <div class="rv"><dt>Datasets</dt><dd>HDFS_v1, BGL, and the first 20 million lines of Thunderbird, all from LogHub.</dd></div>
+        <div class="rv"><dt>Detectors</dt><dd>Isolation Forest, PCA and a small autoencoder, trained on normal sessions only.</dd></div>
+        <div class="rv"><dt>Evaluation</dt><dd>Session level. HDFS labels are per block. BGL and Thunderbird use one-hour windows. The chronological split is the headline, a seeded random split is also reported.</dd></div>
+        <div class="rv"><dt>Hardware</dt><dd>One 4-core Intel i5-7400 with 15.5 GB of memory and a single Kafka 3.9.1 broker.</dd></div>
+        <div class="rv"><dt>Repeats</dt><dd>Five repeats per cell, reported as medians with ranges. 215 performance runs, 69 of them for the Spark comparison.</dd></div>
+        <div class="rv"><dt>Spark port</dt><dd>Spark Structured Streaming in <code>local[2]</code>, running the same Drain, TF-IDF and PCA scoring code through <code>mapInPandas</code> and <code>applyInPandasWithState</code>.</dd></div>
       </dl>
     </div>
   </section>
 
-  <section id="findings">
+  <section id="spark">
     <div class="wrap">
-      <h2 class="rv">Same alerts, far less overhead.</h2>
+      <h2 class="rv">Spark loses on one machine.</h2>
       <div class="bento">
         <div class="cell hot rv">
           <div>
-            <h3>Added latency</h3>
-            <p>Spark local[2] added 120-250x more latency than the Python engine on the same events.</p>
+            <h3>Throughput</h3>
+            <p>The plain Python engine kept up to 50,000 events/s. Spark stopped keeping up past 3,000.</p>
           </div>
-          <div class="num">120-250x</div>
+          <div class="num">~17x</div>
         </div>
         <div class="cell alt rv">
-          <h3>Throughput</h3>
-          <div class="bars">
-            <div class="bar"><b><span>Python</span><span>~50,000/s</span></b><i style="width:100%"></i></div>
-            <div class="bar spark"><b><span>Spark</span><span>~3,000/s</span></b><i style="width:6%"></i></div>
-          </div>
+          <h3>Latency at 3,000 events/s</h3>
+          <div class="num2">32 ms vs 5,669 ms</div>
+          <p>Median event-to-alert time, Python against Spark. At the 99th percentile it is 56 ms against 6,686 ms.</p>
         </div>
         <div class="cell rv">
-          <h3>Detections</h3>
-          <div class="num2">69 of 69</div>
-          <p>Matched runs produced identical detections, so the gap is cost, not accuracy.</p>
+          <h3>Alerts at shared rates</h3>
+          <div class="num2">4/4, 8/8, 26/26</div>
+          <p>Incremental alerts matched exactly at 1,000, 3,000 and 5,000 events/s, so both engines score the same. The gap is overhead.</p>
+        </div>
+      </div>
+      <figure class="plot rv">
+        <figcaption>Event-to-alert latency as load rises. Dashed lines are the 99th percentile. Spark has no points past 5,000 events/s because it could not keep up.</figcaption>
+        <svg viewBox="0 0 720 340" role="img" aria-label="Event to alert latency against offered load. Python stays under about 120 milliseconds up to 50,000 events per second. Spark is 2,600 to 13,000 milliseconds and only reaches 5,000 events per second." xmlns="http://www.w3.org/2000/svg" font-family="Geist Mono, ui-monospace, monospace" font-size="12"><line x1="62" x2="624" y1="294.0" y2="294.0" stroke="#2b2b2e"/><text x="52" y="298.0" text-anchor="end" fill="#9d9c98">10</text><line x1="62" x2="624" y1="209.78386129021465" y2="209.78386129021465" stroke="#2b2b2e"/><text x="52" y="213.78386129021465" text-anchor="end" fill="#9d9c98">100</text><line x1="62" x2="624" y1="125.56772258042929" y2="125.56772258042929" stroke="#2b2b2e"/><text x="52" y="129.5677225804293" text-anchor="end" fill="#9d9c98">1,000</text><line x1="62" x2="624" y1="41.35158387064394" y2="41.35158387064394" stroke="#2b2b2e"/><text x="52" y="45.35158387064394" text-anchor="end" fill="#9d9c98">10,000</text><text x="62.0" y="316" text-anchor="middle" fill="#9d9c98">0k</text><text x="174.4" y="316" text-anchor="middle" fill="#9d9c98">10k</text><text x="286.8" y="316" text-anchor="middle" fill="#9d9c98">20k</text><text x="399.2" y="316" text-anchor="middle" fill="#9d9c98">30k</text><text x="511.6" y="316" text-anchor="middle" fill="#9d9c98">40k</text><text x="624.0" y="316" text-anchor="middle" fill="#9d9c98">50k</text><text x="343.0" y="336" text-anchor="middle" fill="#9d9c98">offered load, events per second</text><text x="14" y="20" fill="#9d9c98">ms</text><polyline points="73.2,256.3 95.7,251.5 118.2,249.2 174.4,245.2 286.8,231.0 511.6,235.9 624.0,230.3" fill="none" stroke="#e8a33d" stroke-width="2"  /><circle cx="73.2" cy="256.3" r="3" fill="#e8a33d"/><circle cx="95.7" cy="251.5" r="3" fill="#e8a33d"/><circle cx="118.2" cy="249.2" r="3" fill="#e8a33d"/><circle cx="174.4" cy="245.2" r="3" fill="#e8a33d"/><circle cx="286.8" cy="231.0" r="3" fill="#e8a33d"/><circle cx="511.6" cy="235.9" r="3" fill="#e8a33d"/><circle cx="624.0" cy="230.3" r="3" fill="#e8a33d"/><polyline points="73.2,235.9 95.7,231.0 118.2,230.3 174.4,220.8 286.8,208.3 511.6,214.0 624.0,204.0" fill="none" stroke="#e8a33d" stroke-width="2" stroke-dasharray="5 5" /><circle cx="73.2" cy="235.9" r="3" fill="#e8a33d"/><circle cx="95.7" cy="231.0" r="3" fill="#e8a33d"/><circle cx="118.2" cy="230.3" r="3" fill="#e8a33d"/><circle cx="174.4" cy="220.8" r="3" fill="#e8a33d"/><circle cx="286.8" cy="208.3" r="3" fill="#e8a33d"/><circle cx="511.6" cy="214.0" r="3" fill="#e8a33d"/><circle cx="624.0" cy="204.0" r="3" fill="#e8a33d"/><polyline points="73.2,89.7 84.5,77.0 95.7,62.1 107.0,47.8 118.2,47.2" fill="none" stroke="#8d8d91" stroke-width="2"  /><circle cx="73.2" cy="89.7" r="3" fill="#8d8d91"/><circle cx="84.5" cy="77.0" r="3" fill="#8d8d91"/><circle cx="95.7" cy="62.1" r="3" fill="#8d8d91"/><circle cx="107.0" cy="47.8" r="3" fill="#8d8d91"/><circle cx="118.2" cy="47.2" r="3" fill="#8d8d91"/><polyline points="73.2,73.9 84.5,68.9 95.7,56.1 107.0,43.9 118.2,31.8" fill="none" stroke="#8d8d91" stroke-width="2" stroke-dasharray="5 5" /><circle cx="73.2" cy="73.9" r="3" fill="#8d8d91"/><circle cx="84.5" cy="68.9" r="3" fill="#8d8d91"/><circle cx="95.7" cy="56.1" r="3" fill="#8d8d91"/><circle cx="107.0" cy="43.9" r="3" fill="#8d8d91"/><circle cx="118.2" cy="31.8" r="3" fill="#8d8d91"/><text x="634.0" y="200.04151129935366" fill="#e8a33d">Python p99</text><text x="634.0" y="242.34313830744648" fill="#e8a33d">Python p50</text><text x="128.2" y="35.772599191045785" fill="#8d8d91">Spark p99</text><text x="128.2" y="57.183944907895864" fill="#8d8d91">Spark p50</text></svg>
+      </figure>
+      <div class="twocol">
+        <div class="rv">
+          <h3>Resources at 3,000 events/s</h3>
+          <p>Spark used 1.89 CPU cores and 1,579 MB of memory. Python used 0.14 cores and 207 MB. Spark took 14.2 s to start against 4.4 s.</p>
+        </div>
+        <div class="rv">
+          <h3>Tuning did not close it</h3>
+          <p>One or four shuffle partitions and smaller batches all stayed in the same range. Micro-batches cost 3 to 6 s even when empty, which points to a floor set by Spark's execution model.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="pipe">
+    <div class="wrap lim">
+      <div class="rv">
+        <h2>How far Python goes.</h2>
+        <p class="lead">One worker sustains 50,000 events/s with the model scoring every session. Two workers reach 70,000.</p>
+        <p class="lead">Below saturation the 99th percentile is about 100 ms. The limit is engine CPU, roughly 1.2 cores per 50,000 events/s, not Kafka.</p>
+      </div>
+      <div class="rv">
+        <table class="tbl">
+          <caption>A 10x traffic spike, 15,000 to 150,000 events/s for 8 s</caption>
+          <thead><tr><th scope="col">Setup</th><th scope="col">Peak lag</th><th scope="col">Back to normal</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">One worker</th><td>764k messages</td><td>20.1 s</td></tr>
+            <tr><th scope="row">Scale out from 1 to 2</th><td>599k messages</td><td>7.7 s</td></tr>
+            <tr><th scope="row">Two workers from the start</th><td>366k messages</td><td>5.8 s</td></tr>
+          </tbody>
+        </table>
+        <p class="fine">Scale-out helped recovery, but nothing tested kept latency under 500 ms during the spike. The choice is over-provisioning or accepting a queueing period.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="detection">
+    <div class="wrap">
+      <h2 class="rv">Detection depends on the dataset.</h2>
+      <div class="dq">
+        <div class="rv">
+          <h3>HDFS_v1</h3>
+          <div class="bars">
+            <div class="bar"><b><span>Autoencoder</span><span>0.997</span></b><i style="width:99.7%"></i></div>
+            <div class="bar"><b><span>PCA</span><span>0.938</span></b><i style="width:93.8%"></i></div>
+            <div class="bar cited"><b><span>LogBERT, published</span><span>0.823</span></b><i style="width:82.3%"></i></div>
+            <div class="bar spark"><b><span>Isolation Forest</span><span>0.736</span></b><i style="width:73.6%"></i></div>
+          </div>
+        </div>
+        <div class="rv">
+          <h3>BGL</h3>
+          <div class="bars">
+            <div class="bar cited"><b><span>LogBERT, published</span><span>0.908</span></b><i style="width:90.8%"></i></div>
+            <div class="bar"><b><span>PCA</span><span>0.377</span></b><i style="width:37.7%"></i></div>
+            <div class="bar"><b><span>Autoencoder</span><span>0.353</span></b><i style="width:35.3%"></i></div>
+            <div class="bar spark"><b><span>Isolation Forest</span><span>0.254</span></b><i style="width:25.4%"></i></div>
+          </div>
+        </div>
+      </div>
+      <p class="fine rv">F1 on the chronological test split, threshold tuned on validation. Dashed bars are published LogBERT numbers on different features and windows, so they are indicative only.</p>
+      <div class="twocol">
+        <div class="rv">
+          <h3>Where it wins</h3>
+          <p>On HDFS the autoencoder beats LogBERT's published score. Parsing and features matter most: the same PCA scores 0.938 here and 0.111 with raw event counts in the LogBERT paper.</p>
+        </div>
+        <div class="rv">
+          <h3>Where it loses</h3>
+          <p>On BGL the classical detectors fall far behind LogBERT. Sequence models read event order, which TF-IDF counts discard. Thunderbird windows are 62% anomalous, so F1 there is inflated and AUC is the fairer number.</p>
         </div>
       </div>
     </div>
@@ -103,51 +175,57 @@
 
   <section class="pipe">
     <div class="wrap">
-      <h2 class="rv">What it does and does not say.</h2>
-      <div class="twocol">
-        <div class="rv">
-          <h3>It says</h3>
-          <p>At this scale, on one machine, Spark's overhead is not worth paying. The detections are the same, and the plain engine is far faster and lighter.</p>
-          <p>For light, per-key streaming work, more Kafka partitions and more Python workers is the usual way to scale, and needs no Spark.</p>
+      <h2 class="rv">Small choices moved results a lot.</h2>
+      <ul class="rows">
+        <li class="rv"><span class="big2">0.17 to 0.76</span><p><b>Feature weighting on BGL.</b> PR-AUC with binary presence features instead of sublinear TF-IDF. Validation picked the same setting.</p></li>
+        <li class="rv"><span class="big2">0.94 to 0.99</span><p><b>PCA variance kept on HDFS.</b> F1 rose from 0.938 at the usual 95% to 0.994 at 99%. This is not applied to the shipped bundle yet, since it needs retraining and rechecking.</p></li>
+        <li class="rv"><span class="big2">no change</span><p><b>Drain similarity threshold and depth.</b> All 12 combinations gave identical HDFS results. The parser choice matters, its settings do not.</p></li>
+      </ul>
+      <div class="band rv">
+        <div>
+          <h3>Early detection of silent sessions</h3>
+          <p>40.2% of anomalous HDFS sessions have only 2 to 4 lines and then go quiet, so a per-line rule missed them. Scoring a snapshot at 30 s of log time with an autoencoder fixed it.</p>
         </div>
-        <div class="rv">
-          <h3>It does not say</h3>
-          <p>That Spark is never worth it. Spark earns its keep by spreading work across a cluster, and a local-mode run cannot show that. It would start to pay off if:</p>
-          <ul>
-            <li>log volume outgrows a handful of Python processes, or</li>
-            <li>a multi-node Spark cluster already exists to run it on.</li>
-          </ul>
-        </div>
+        <dl>
+          <div><dt>Live recall</dt><dd>0.598 to 0.986</dd></div>
+          <div><dt>Live F1</dt><dd>0.691 to 0.923</dd></div>
+          <div><dt>p99 latency</dt><dd>78 to 98 ms</dd></div>
+        </dl>
       </div>
     </div>
   </section>
 
-  <section>
+  <section id="drift">
     <div class="wrap">
-      <h2 class="rv">Also measured.</h2>
-      <ul class="tags rv">
-        <li>Ablations</li>
-        <li>Concept drift</li>
-        <li>Early detection of incomplete sessions</li>
-        <li>GC and system monitoring</li>
-        <li>F1 per dataset and detector</li>
-        <li>LogBERT comparison</li>
-      </ul>
-      <p class="fine rv">Detection quality is reported on HDFS_v1 and BGL. The classical detectors lose clearly to the sequence-aware LogBERT, and the write-up says where. The paper and raw experiment outputs are kept in a private thesis copy, not in the public repo.</p>
+      <h2 class="rv">A static model fails silently.</h2>
+      <div class="dr">
+        <figure class="plot rv">
+          <figcaption>F1 per chunk when 72% of log lines are reworded from chunk 4. Simulated drift on HDFS.</figcaption>
+          <svg viewBox="0 0 720 340" role="img" aria-label="F1 per chunk under severe drift starting at chunk 4. The static model drops to about 0.02 and never recovers. Retraining on a drift trigger recovers at chunk 5. Retraining on a schedule is unstable even before the drift." xmlns="http://www.w3.org/2000/svg" font-family="Geist Mono, ui-monospace, monospace" font-size="12"><line x1="48" x2="600" y1="294" y2="294" stroke="#2b2b2e"/><text x="38" y="298" text-anchor="end" fill="#9d9c98">0.0</text><line x1="48" x2="600" y1="155.0" y2="155.0" stroke="#2b2b2e"/><text x="38" y="159.0" text-anchor="end" fill="#9d9c98">0.5</text><line x1="48" x2="600" y1="16" y2="16" stroke="#2b2b2e"/><text x="38" y="20" text-anchor="end" fill="#9d9c98">1.0</text><text x="48.0" y="316" text-anchor="middle" fill="#9d9c98">0</text><text x="109.33333333333334" y="316" text-anchor="middle" fill="#9d9c98">1</text><text x="170.66666666666669" y="316" text-anchor="middle" fill="#9d9c98">2</text><text x="232.0" y="316" text-anchor="middle" fill="#9d9c98">3</text><text x="293.33333333333337" y="316" text-anchor="middle" fill="#9d9c98">4</text><text x="354.6666666666667" y="316" text-anchor="middle" fill="#9d9c98">5</text><text x="416.0" y="316" text-anchor="middle" fill="#9d9c98">6</text><text x="477.3333333333333" y="316" text-anchor="middle" fill="#9d9c98">7</text><text x="538.6666666666667" y="316" text-anchor="middle" fill="#9d9c98">8</text><text x="600.0" y="316" text-anchor="middle" fill="#9d9c98">9</text><text x="324.0" y="336" text-anchor="middle" fill="#9d9c98">chunk of the test stream</text><line x1="262.66666666666663" x2="262.66666666666663" y1="16" y2="294" stroke="#9d9c98" stroke-dasharray="3 4"/><text x="270.66666666666663" y="30" fill="#9d9c98">drift starts</text><polyline points="48.0,16.0 109.3,16.0 170.7,16.0 232.0,27.1 293.3,288.4 354.7,288.4 416.0,288.4 477.3,288.4 538.7,285.7 600.0,285.7" fill="none" stroke="#8d8d91" stroke-width="2" /><circle cx="48.0" cy="16.0" r="3" fill="#8d8d91"/><circle cx="109.3" cy="16.0" r="3" fill="#8d8d91"/><circle cx="170.7" cy="16.0" r="3" fill="#8d8d91"/><circle cx="232.0" cy="27.1" r="3" fill="#8d8d91"/><circle cx="293.3" cy="288.4" r="3" fill="#8d8d91"/><circle cx="354.7" cy="288.4" r="3" fill="#8d8d91"/><circle cx="416.0" cy="288.4" r="3" fill="#8d8d91"/><circle cx="477.3" cy="288.4" r="3" fill="#8d8d91"/><circle cx="538.7" cy="285.7" r="3" fill="#8d8d91"/><circle cx="600.0" cy="285.7" r="3" fill="#8d8d91"/><text x="610.0" y="289.65999999999997" fill="#8d8d91">static model</text><polyline points="48.0,16.0 109.3,246.7 170.7,135.5 232.0,280.1 293.3,288.4 354.7,54.9 416.0,54.9 477.3,91.1 538.7,16.0 600.0,16.0" fill="none" stroke="#6b6b70" stroke-width="2" stroke-dasharray="5 4"/><circle cx="48.0" cy="16.0" r="3" fill="#6b6b70"/><circle cx="109.3" cy="246.7" r="3" fill="#6b6b70"/><circle cx="170.7" cy="135.5" r="3" fill="#6b6b70"/><circle cx="232.0" cy="280.1" r="3" fill="#6b6b70"/><circle cx="293.3" cy="288.4" r="3" fill="#6b6b70"/><circle cx="354.7" cy="54.9" r="3" fill="#6b6b70"/><circle cx="416.0" cy="54.9" r="3" fill="#6b6b70"/><circle cx="477.3" cy="91.1" r="3" fill="#6b6b70"/><circle cx="538.7" cy="16.0" r="3" fill="#6b6b70"/><circle cx="600.0" cy="16.0" r="3" fill="#6b6b70"/><text x="610.0" y="16" fill="#9a9aa0">on a schedule</text><polyline points="48.0,16.0 109.3,16.0 170.7,16.0 232.0,27.1 293.3,288.4 354.7,54.9 416.0,32.7 477.3,57.7 538.7,35.5 600.0,52.1" fill="none" stroke="#e8a33d" stroke-width="3" /><circle cx="48.0" cy="16.0" r="3" fill="#e8a33d"/><circle cx="109.3" cy="16.0" r="3" fill="#e8a33d"/><circle cx="170.7" cy="16.0" r="3" fill="#e8a33d"/><circle cx="232.0" cy="27.1" r="3" fill="#e8a33d"/><circle cx="293.3" cy="288.4" r="3" fill="#e8a33d"/><circle cx="354.7" cy="54.9" r="3" fill="#e8a33d"/><circle cx="416.0" cy="32.7" r="3" fill="#e8a33d"/><circle cx="477.3" cy="57.7" r="3" fill="#e8a33d"/><circle cx="538.7" cy="35.5" r="3" fill="#e8a33d"/><circle cx="600.0" cy="52.1" r="3" fill="#e8a33d"/><text x="610.0" y="64.14" fill="#e8a33d">on a trigger</text></svg>
+        </figure>
+        <ul class="pts rv">
+          <li>The static model flagged <b>100% of sessions</b> after the change. F1 fell from 0.87 to 0.03.</li>
+          <li>The share of lines the model had never seen jumped to <b>46% or 92%</b>, from 0.05 to 0.1% before. No false triggers without drift.</li>
+          <li>Retraining on that trigger recovered one chunk later. Refitting takes 0.5 s.</li>
+          <li>Retraining on a schedule was <b>unstable</b>: F1 of 0.17, 0.57 and 0.05 with no drift at all, because anomalies in the window taught the model they were normal.</li>
+        </ul>
+      </div>
     </div>
   </section>
 
   <section id="limits" class="pipe">
     <div class="wrap lim">
       <div class="rv">
-        <h2>Known limits.</h2>
-        <p class="lead">What the benchmark leaves open.</p>
+        <h2>Where this can be wrong.</h2>
+        <p class="lead">What the study does not show, and two results I could not explain.</p>
       </div>
       <dl>
-        <div class="rv"><dt>The benchmark is single-machine.</dt><dd>It measures this project's workload on one box. Linux x86-64 is the tested platform.</dd></div>
-        <div class="rv"><dt>The Spark engine is research-only.</dt><dd>It exists to run this comparison. It is not wired into the app and publishes no live metrics.</dd></div>
-        <div class="rv"><dt>Spark's checkpoint recovery is untested.</dt><dd>The benchmark scripts wipe the checkpoint at the start of every run, so recovery has never been exercised end to end.</dd></div>
-        <div class="rv"><dt>A Python engine crash loses session context.</dt><dd>Kafka offsets auto-commit on a timer and open-session state lives in process memory. Stored alerts and raw logs survive, but the engine's progress does not.</dd></div>
+        <div class="rv"><dt>One machine.</dt><dd>Throughput and latency hold for one 4-core host. The Spark result says nothing about Spark on a cluster, which is where it is meant to be used.</dd></div>
+        <div class="rv"><dt>Session-level labels.</dt><dd>Results are not comparable to per-line papers. Thunderbird covers only a three-week prefix, and BGL and Thunderbird labels contain noise.</dd></div>
+        <div class="rv"><dt>Label-tuned thresholds.</dt><dd>The best thresholds use validation labels, so they are an upper bound for a deployment with no labels.</dd></div>
+        <div class="rv"><dt>Drift is simulated.</dt><dd>One dataset, one realization per setting, abrupt rewording only. The engine cannot hot-swap a model yet.</dd></div>
+        <div class="rv"><dt>Two unexplained results.</dt><dd>2 of 44 warm-broker runs stalled for no known reason, and live recall of 0.986 fell short of the 0.999 an offline simulation predicted.</dd></div>
+        <div class="rv"><dt>At-least-once delivery.</dt><dd>A consumer rebalance can re-read messages and double-count the lines of open sessions. Alerts are deduplicated, session counts are not.</dd></div>
       </dl>
     </div>
   </section>
@@ -156,7 +234,7 @@
     <div class="wrap">
       <div class="rv">
         <h2>Read the code.</h2>
-        <p class="lead">Both engines are in the repo, so the comparison can be checked.</p>
+        <p class="lead">Both engines are in the public repo. The experiment harness, raw results and the paper are kept in a private thesis copy.</p>
         <div class="links">
           <a class="btn btn-primary" href="https://github.com/AWeebTaku/LogSentinel">View on GitHub</a>
         </div>
